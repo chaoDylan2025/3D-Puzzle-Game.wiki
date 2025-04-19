@@ -135,3 +135,20 @@ class Coordinator: NSObject {
 * level is the LevelViewModel so we can share information about game state to other parts of the UI
 * levelPieceCounts is a dictionary of level scene file names and their corresponding number of puzzle pieces
 * We initialize the values of `sceneToDisplay` and `level` in the constructor
+
+Let's move on to the `handlePan` function, which uses built-in SceneKit functions to determine what object the user is dragging and which plane to snap it's position to.
+
+First, we'll create 2 helper functions for calculating distance and resetting the level:
+```
+// Helper function for getting x/z distance between 2 objects
+func getDistance(pos1: SCNVector3, pos2: SCNVector3) -> Float {
+    return sqrt(pow(pos2.x - pos1.x, 2) + pow(pos2.z - pos1.z, 2))
+}
+
+// Function to reset the level to the start state
+func resetLevel() {
+    tagPairs = [:]
+    selectedNode = nil
+    lastHitPosition = nil
+}
+```
