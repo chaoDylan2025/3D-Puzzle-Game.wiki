@@ -152,3 +152,102 @@ func resetLevel() {
     lastHitPosition = nil
 }
 ```
+Now we'll fill in the `handlePan` function. The function takes in the gestureRecognizer created in the SceneViewWrapper, gets its location, and uses `sceneView.hitTest` to determine which node (object) it hit.
+```
+        // Given the gestureRecognizer, handles the start, change, and end state of the gesture
+        @objc func handlePan(_ gesture: UIPanGestureRecognizer) {
+            guard let sceneView = sceneView else { return }
+            
+            let location = gesture.location(in: sceneView)
+            
+            if gesture.state == .began {
+                // Detect if the gesture location hits a piece or not
+                let hits = sceneView.hitTest(location, options: nil)
+                
+                if let hit = hits.first(where: { $0.node.name!.prefix(5) == "piece" }) {
+                    // If so, select the piece and set the last hit position
+                    selectedNode = hit.node
+                    lastHitPosition = hit.worldCoordinates
+                }
+            } else if gesture.state == .changed {
+                // During the drag, update the selected node's position
+                guard let node = selectedNode, let lastPos = lastHitPosition else { return }
+                
+                let hitResults = sceneView.hitTest(
+                    location,
+                    options: [SCNHitTestOption.boundingBoxOnly: true]
+                )
+                
+                if let result = hitResults.first {
+                    let newPos = result.worldCoordinates
+                    node.position = SCNVector3(newPos.x, lastPos.y, newPos.z)
+                }
+            } else if gesture.state == .ended {
+                guard let node = selectedNode else { return }
+
+                // When the drag ends, check if the node is close to a plane object
+                // If so, snap it to that plane's position
+                if let scene = sceneView.scene {
+                    var minDist: Float = 100000.0
+                    var snapPosition: SCNVector3 = SCNVector3()
+                    var planeTag: String = ""
+
+                    // Find the plane object that is closest to the selected node
+                    for potentialPlane in scene.rootNode.childNodes where potentialPlane.name!.prefix(5) == "plane" {
+                        let distance = getDistance(pos1: node.worldPosition, pos2: potentialPlane.worldPosition)
+                        
+                        if distance < minDist {
+                            minDist = distance
+                            snapPosition = potentialPlane.worldPosition
+                            planeTag = potentialPlane.name!
+                        }
+                    }
+
+                    // If the closest plane is less than 1 unit in distance, set the node's position to the plane's position
+                    if (minDist < 1.0) {
+                        node.position = snapPosition
+                        // Set the planeTag key to the plane's tag and the value to the node's tag
+                        tagPairs[planeTag] = node.name
+                        print(tagPairs)
+                        print(tagPairs.count)
+                        print(levelPieceCounts[sceneToDisplay]!)
+                    }
+                }
+
+                selectedNode = nil
+                lastHitPosition = nil
+
+                // If the number of paired planes / pieces is equal to the total number of pieces,
+                // then each piece is currently snapped to a position on the grid.
+                // We can now check if the pieces are in the correct positions and whether the level is complete or not.
+                // Ex. plane-tl: piece-tl, plane-tr: piece-tr, and so on... (tl stand for top-left)
+                if tagPairs.count >= levelPieceCounts[sceneToDisplay]! {
+                    var correctPieces = 0
+
+                    // If the last 2 characters of each key in the pairs dict matches the last 2 of their
+                    // associated values, then each piece is paired with the correct grid position.
+                    for pair in tagPairs {
+                        if pair.key.suffix(2) == pair.value.suffix(2) {
+                            correctPieces += 1
+                        }
+                    }
+
+                    // If the number of correct pieces equals the total number of pieces, the player wins
+                    if correctPieces == tagPairs.count {
+                        level.playerWon = true
+                        resetLevel()
+                        print("===============")
+                        print("PLAYER WINS, LEVEL IS FINISHED")
+                    }
+                }
+            }
+        }
+```
+At the beginning of the gesture, we see if the user touched a node whose name has the prefix 'piece', and, if so, we set it as the `selectedNode`.
+During the drag (`gesture.state == .changed`), we update the selected node's location to be that of the current location of the drag gesture as world coordinates.
+Once the drag gesture has ended, we snap the selected node's position to that of the closest plane in the scene. The planes make up a grid that act as an outline of where the puzzle pieces should go.
+We then store the node names of the plane and puzzle piece node in a dictionary, which we use to check whether all the pieces are in the right place or not.
+If so, we set the level view model's `playerWon` to true and reset the level with `resetLevel()`.
+
+## Conclusion
+That's the entirety of the GameView! You should now have a function 3D puzzle game using SwiftUI and SceneKit.
