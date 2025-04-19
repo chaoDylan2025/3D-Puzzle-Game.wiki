@@ -251,3 +251,4 @@ If so, we set the level view model's `playerWon` to true and reset the level wit
 
 ## Conclusion
 That's the entirety of the GameView! You should now have a function 3D puzzle game using SwiftUI and SceneKit.
+For more resources, go to the [see-also section.](https://github.com/chaoDylan2025/3D-Puzzle-Game/wiki/See-Also)
