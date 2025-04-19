@@ -1,1 +1,0 @@
-# How to Set up SceneKit
